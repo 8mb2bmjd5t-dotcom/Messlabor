@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Messlabor">
+<meta name="theme-color" content="#0f1419">
+<title>Messlabor</title>
+<link rel="icon" href="data:,">
+<style>
+/* Messlabor – Smartphone-Sensoren als Messgerät (iOS-15-tauglich: keine light-dark(), kein :has, kein structuredClone) */
+:root{
+  --bg:#0f1419;--panel:#182029;--line:#2a3541;--ink:#e8edf2;--muted:#8a99a8;
+  --x:#ff6b5b;--y:#3ecf8e;--z:#5aa9ff;--m:#e8edf2;--acc:#ffb347;--rec:#ff4d4f;--grid:#24303b;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#eef1f4;--panel:#ffffff;--line:#d5dce3;--ink:#111820;--muted:#566370;
+  --x:#d93a2b;--y:#138a5a;--z:#1f6fd1;--m:#111820;--acc:#c46a00;--rec:#d92d20;--grid:#e3e8ed;color-scheme:light}
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(88px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:hidden}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
+button.on{border-color:var(--acc);color:var(--acc)}
+button:disabled{opacity:.45}
+select,input{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px}
+input{width:6.5em;text-align:right}
+header{padding:10px 14px 6px}
+.top{display:flex;align-items:center;gap:10px}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+#status{margin-left:auto;font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:8px;margin-top:8px}
+.acts button{flex:1 1 auto;min-height:42px;padding:0 10px;white-space:nowrap}
+.acts #holdBtn{flex:0 0 auto}
+nav{display:flex;gap:6px;overflow-x:auto;padding:6px 14px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:sticky;top:0;background:var(--bg);z-index:5}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;min-height:38px;border-radius:19px;font-size:15px}
+nav button.act{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section{display:none;padding:4px 14px 14px}
+section.act{display:block}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:6px 0 10px}
+.r{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.r b{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.r span{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
+.r i{font-style:normal;font-size:13px;color:var(--muted);margin-left:3px}
+.r.big{grid-column:1/-1}.r.big span{font-size:44px}
+.cx{border-left:4px solid var(--x)}.cy{border-left:4px solid var(--y)}.cz{border-left:4px solid var(--z)}
+.fig{position:relative;height:190px;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
+.fig.tall{height:240px}.fig.sq{height:auto;aspect-ratio:1/1;max-width:340px;margin:8px auto}
+.fig canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.row label{font-size:14px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px;font-size:15px}
+.seg button.act{background:var(--ink);color:var(--bg)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
+.box h3{font-size:15px;margin:0 0 6px}
+.res{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--muted);margin:6px 0}
+.warn{background:var(--rec);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;margin:8px 14px;display:none}
+.bar{height:12px;border-radius:6px;background:var(--grid);overflow:hidden;margin:4px 0 8px}
+.bar div{height:100%;width:0;background:var(--y)}
+#help h3{font-size:16px;margin:16px 0 4px}#help p,#help li{font-size:15px}#help ul{padding-left:20px;margin:4px 0}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;z-index:10}
+#recBtn{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:600;padding:0 12px}
+#recBtn.on{background:transparent;color:var(--rec)}
+footer button{padding:0 12px}
+#recInfo{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;flex:1;line-height:1.25;white-space:nowrap;overflow:hidden}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:20}
+#dlg.open{display:flex}
+#dlg .sheet{background:var(--panel);width:100%;border-radius:16px 16px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+#dlg .sheet button{width:100%;margin:5px 0}
+#dlg textarea{width:100%;height:110px;font:12px/1.3 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;display:none}
+@media (min-width:700px){body{max-width:760px;margin:0 auto}.fig{height:240px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Messlabor</h1><div id="status">Sensoren aus</div></div>
+  <div class="acts">
+    <button class="pri" id="startBtn">Sensoren starten</button>
+    <button id="demoBtn">Demo</button>
+    <button id="holdBtn">Halt</button>
+  </div>
+</header>
+<div class="warn" id="warn"></div>
+<nav id="tabs">
+  <button data-tab="acc" class="act">Beschleunigung</button>
+  <button data-tab="osc">Schwingung</button>
+  <button data-tab="tilt">Neigung</button>
+  <button data-tab="gyr">Drehrate</button>
+  <button data-tab="snd">Akustik</button>
+  <button data-tab="car">Fahrt</button>
+  <button data-tab="help">Hilfe</button>
+</nav>
+
+<section id="acc" class="act">
+  <div class="row"><div class="seg" id="accMode"><button data-v="lin" class="act">ohne g</button><button data-v="g">mit g</button></div>
+    <label for="accWin">Zeit</label><select id="accWin"><option>5</option><option selected>10</option><option>30</option></select></div>
+  <div class="read">
+    <div class="r cx"><b>a<sub>x</sub></b><span id="accX">–</span></div>
+    <div class="r cy"><b>a<sub>y</sub></b><span id="accY">–</span></div>
+    <div class="r cz"><b>a<sub>z</sub></b><span id="accZ">–</span></div>
+    <div class="r"><b>|a| in m/s²</b><span id="accM">–</span></div>
+    <div class="r"><b>Max |a|</b><span id="accMax">–</span></div>
+  </div>
+  <div class="fig tall"><canvas id="cvAcc"></canvas></div>
+  <div class="row"><button id="accReset">Max zurücksetzen</button></div>
+  <p class="note">Achsen: x nach rechts, y zur Oberkante, z aus dem Display heraus. Einheit m/s².</p>
+</section>
+
+<section id="osc">
+  <div class="row"><label for="oscAxis">Signal</label>
+    <select id="oscAxis"><option value="wz">Drehrate z</option><option value="wx">Drehrate x</option><option value="wy">Drehrate y</option>
+      <option value="ax" selected>a x</option><option value="ay">a y</option><option value="az">a z</option><option value="am">|a|</option></select>
+    <label for="oscWin">Fenster</label><select id="oscWin"><option>5</option><option selected>10</option><option>20</option><option>40</option></select>
+    <label for="oscFmax">bis</label><select id="oscFmax"><option value="3">3 Hz</option><option value="10" selected>10 Hz</option><option value="0">max.</option></select></div>
+  <div class="read">
+    <div class="r big"><b>Dominante Frequenz</b><span id="oscF">–</span></div>
+    <div class="r"><b>Periode T</b><span id="oscT">–</span></div>
+    <div class="r"><b>Amplitude</b><span id="oscA">–</span></div>
+    <div class="r"><b>Auflösung</b><span id="oscRes">–</span></div>
+  </div>
+  <div class="fig"><canvas id="cvOscT"></canvas></div>
+  <div class="fig"><canvas id="cvOscF"></canvas></div>
+  <div class="box"><h3>Fadenpendel: g bestimmen</h3>
+    <div class="row"><label for="penL">Länge L in m</label><input id="penL" type="number" inputmode="decimal" step="0.01" value="1.00">
+      <span>g =</span><span class="res" id="penG">–</span></div>
+    <p class="note">g = 4π²·L / T². L bis zum Schwerpunkt des Handys messen, kleine Auslenkung (&lt; 10°). Am besten „Drehrate“ quer zur Schwingebene wählen.</p></div>
+  <div class="box"><h3>Federschwinger: Federsteifigkeit</h3>
+    <div class="row"><label for="sprM">Masse m in kg</label><input id="sprM" type="number" inputmode="decimal" step="0.001" value="0.143">
+      <span>c =</span><span class="res" id="sprC">–</span></div>
+    <p class="note">c = 4π²·m / T². Das iPhone 6s selbst wiegt 143 g – mitrechnen, wenn es an der Feder hängt. Achse in Federrichtung wählen.</p></div>
+</section>
+
+<section id="tilt">
+  <div class="row"><div class="seg" id="tiltMode"><button data-v="flat" class="act">Flach liegend</button><button data-v="edge">Auf der Kante</button></div></div>
+  <div class="read">
+    <div class="r big"><b id="tiltBigL">Neigung gesamt</b><span id="tiltBig">–</span></div>
+    <div class="r"><b>Längs</b><span id="tiltP">–</span></div>
+    <div class="r"><b>Quer</b><span id="tiltR">–</span></div>
+    <div class="r"><b>Steigung</b><span id="tiltPct">–</span></div>
+  </div>
+  <div class="fig sq"><canvas id="cvTilt"></canvas></div>
+  <div class="row"><button id="tiltZero">Nullpunkt setzen</button><button id="tiltUnzero">Nullpunkt löschen</button></div>
+  <p class="note">Kantenmodus: Handy mit der langen Seite auf die Fläche stellen. Für genaue Werte erst auf einer bekannt waagrechten Fläche „Nullpunkt setzen“ – auch das 6s hat Sensor-Offsets.</p>
+</section>
+
+<section id="gyr">
+  <div class="read">
+    <div class="r big"><b>Drehzahl um z (Handy liegt flach)</b><span id="gyrRpm">–</span></div>
+    <div class="r cx"><b>ω<sub>x</sub> °/s</b><span id="gyrX">–</span></div>
+    <div class="r cy"><b>ω<sub>y</sub> °/s</b><span id="gyrY">–</span></div>
+    <div class="r cz"><b>ω<sub>z</sub> °/s</b><span id="gyrZ">–</span></div>
+    <div class="r"><b>Max |ω|</b><span id="gyrMax">–</span></div>
+  </div>
+  <div class="fig tall"><canvas id="cvGyr"></canvas></div>
+  <div class="row"><label for="gyrWin">Zeit</label><select id="gyrWin"><option>5</option><option selected>10</option><option>30</option></select><button id="gyrReset">Max zurücksetzen</button></div>
+  <p class="note">1 U/min = 6 °/s. Beispiele: Plattenteller, Drehteller, Rad am aufgebockten Fahrrad, Gierrate bei Kurvenfahrt. Sehr schnelle Drehungen können den Messbereich überschreiten.</p>
+</section>
+
+<section id="snd">
+  <div class="row"><button class="pri" id="sndBtn">Mikrofon starten</button></div>
+  <div class="read">
+    <div class="r big"><b>Dominante Frequenz</b><span id="sndF">–</span></div>
+    <div class="r"><b>Pegel dBFS</b><span id="sndDb">–</span></div>
+    <div class="r"><b>Spitze</b><span id="sndPk">–</span></div>
+    <div class="r"><b>Ton</b><span id="sndNote">–</span></div>
+    <div class="r"><b>f × 60</b><span id="sndRpm">–</span></div>
+  </div>
+  <div class="bar"><div id="sndBar"></div></div>
+  <div class="fig tall"><canvas id="cvSnd"></canvas></div>
+  <div class="fig"><canvas id="cvSndH"></canvas></div>
+  <p class="note">dBFS = relativ zur Vollaussteuerung, nicht kalibriert – kein Schallpegelmesser in dB(A). Gut geeignet für Frequenzen: Stimmgabel, Saite, Motorbrummen (Drehzahl = f×60 bei einer Anregung pro Umdrehung).</p>
+</section>
+
+<section id="car">
+  <div class="row"><button class="pri" id="gpsBtn">GPS starten</button>
+    <label for="carAxis">Fahrtrichtung</label>
+    <select id="carAxis"><option value="-z" selected>−z (Halterung, Display zum Fahrer)</option><option value="z">+z</option><option value="y">+y (flach, Oberkante vorn)</option><option value="-y">−y</option><option value="x">+x</option><option value="-x">−x</option></select></div>
+  <div class="read">
+    <div class="r big"><b>Geschwindigkeit (GPS)</b><span id="carV">–</span></div>
+    <div class="r"><b>a längs</b><span id="carA">–</span></div>
+    <div class="r"><b>in g</b><span id="carAg">–</span></div>
+    <div class="r"><b>Max. Verzögerung</b><span id="carDmax">–</span></div>
+    <div class="r"><b>Max. Beschleunigung</b><span id="carAmax">–</span></div>
+    <div class="r"><b>Strecke</b><span id="carDist">–</span></div>
+    <div class="r"><b>Max. v</b><span id="carVmax">–</span></div>
+    <div class="r"><b>GPS-Genauigkeit</b><span id="carAcc">–</span></div>
+  </div>
+  <div class="fig"><canvas id="cvCarA"></canvas></div>
+  <div class="fig"><canvas id="cvCarV"></canvas></div>
+  <div class="row"><button id="carReset">Werte zurücksetzen</button></div>
+  <p class="note">Vorzeichen prüfen: Beim Anfahren muss „a längs“ positiv sein, sonst Fahrtrichtung umstellen. GPS liefert etwa 1 Wert pro Sekunde und braucht freien Himmel. Nur als Beifahrer bedienen.</p>
+</section>
+
+<section id="help">
+  <h3>Start</h3>
+  <p>„Sensoren starten“ antippen und den Zugriff auf Bewegung erlauben. Mikrofon und GPS werden in ihren Reitern separat gestartet. „Demo“ erzeugt künstliche Daten – zum Ausprobieren am PC.</p>
+  <h3>Grenzen ehrlich</h3>
+  <ul>
+    <li>Safari liefert Bewegungsdaten mit etwa 60 Hz (Anzeige oben). Damit sind Schwingungen bis etwa 25 Hz messbar, Maschinenvibrationen im kHz-Bereich nicht.</li>
+    <li>Sensoren sind nicht kalibriert; Offsets von einigen Zehntel m/s² bzw. 1–2° sind normal. Nullpunkt nutzen.</li>
+    <li>Mikrofon: nur relativer Pegel, Frequenzen dagegen gut.</li>
+    <li>Display muss an bleiben: Einstellungen → Anzeige &amp; Helligkeit → Automatische Sperre → Nie. Hochformat-Sperre im Kontrollzentrum aktivieren.</li>
+  </ul>
+  <h3>Unterrichtsideen</h3>
+  <ul>
+    <li>Fadenpendel: g bestimmen (Reiter Schwingung).</li>
+    <li>Federschwinger: Federsteifigkeit c, Dämpfung im Zeitverlauf.</li>
+    <li>Aufzug oder Sprung: Beschleunigung mit g, Schwerelosigkeit beim Fallen auf Kissen.</li>
+    <li>Bremsverzögerung Fahrrad/Auto, Anfahrbeschleunigung, Kurvenfahrt (Querbeschleunigung, Gierrate).</li>
+    <li>Drehzahl über Gyroskop oder über die Frequenz eines Geräusches.</li>
+    <li>Steigung einer Rampe oder Straße in % (Neigung, Kantenmodus).</li>
+  </ul>
+  <h3>Aufnahme</h3>
+  <p>„Aufnahme“ speichert alle Kanäle mit Zeitstempel (≈ 60 Zeilen/s). „Marke“ nummeriert Versuchsabschnitte. Export als CSV – „Excel (de)“ nutzt Semikolon und Dezimalkomma.</p>
+</section>
+
+<footer>
+  <button id="recBtn">● Aufnahme</button>
+  <button id="markBtn">Marke</button>
+  <div id="recInfo">bereit</div>
+  <button id="expBtn" disabled>CSV</button>
+</footer>
+
+<div id="dlg"><div class="sheet">
+  <div class="row"><label for="fmt">Format</label><select id="fmt"><option value="de" selected>Excel (de): ; und Komma</option><option value="std">Standard: , und Punkt</option></select></div>
+  <button class="pri" id="shareBtn">Teilen / In Dateien sichern</button>
+  <button id="dlBtn">Herunterladen</button>
+  <button id="copyBtn">Kopieren</button>
+  <textarea id="csvBox" readonly></textarea>
+  <button id="closeBtn">Schließen</button>
+  <p class="note" id="expNote"></p>
+</div></div>
+
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const G = 9.80665, DEG = 180 / Math.PI;
+const dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+/* ---------- Ringpuffer ---------- */
+function Ring(n, keys) {
+  this.n = n; this.t = new Float64Array(n); this.c = {}; this.i = 0; this.len = 0;
+  for (const k of keys) this.c[k] = new Float32Array(n);
+}
+Ring.prototype.push = function (t, o) {
+  const i = this.i; this.t[i] = t;
+  for (const k in this.c) this.c[k][i] = (o[k] === undefined || o[k] === null) ? NaN : o[k];
+  this.i = (i + 1) % this.n; if (this.len < this.n) this.len++;
+};
+Ring.prototype.at = function (j) { return (this.i - this.len + j + this.n) % this.n; };
+Ring.prototype.lastT = function () { return this.len ? this.t[(this.i - 1 + this.n) % this.n] : 0; };
+Ring.prototype.clear = function () { this.i = 0; this.len = 0; };
+
+const mot = new Ring(8192, ['ax','ay','az','am','gx','gy','gz','gm','wx','wy','wz','al']);
+const aud = new Ring(1200, ['db']);
+const gps = new Ring(1200, ['v']);
+
+/* ---------- Zustand ---------- */
+const S = {
+  tab: 'acc', hold: false, holdT: 0, src: null, demoT0: 0, rate: 0, lastMt: 0, nEv: 0,
+  accMode: 'lin', tiltMode: 'flat', zero: { p: 0, r: 0, e: 0 },
+  gLP: [0, 0, G], tg: [0, 0, G], al: 0, alS: 0,
+  accMax: 0, gyrMax: 0, dmax: 0, amax: 0,
+  pitch: NaN, roll: NaN, edge: NaN, tot: NaN,
+  mic: false, db: NaN, pk: -120, pkT: 0, fdom: NaN,
+  gpsOn: false, v: NaN, vmax: 0, dist: 0, gacc: NaN, gLast: null,
+  rec: false, rows: [], recT0: 0, mark: 0, csv: ''
+};
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : NaN;
+const fmt = (v, d) => isFinite(v) ? v.toFixed(d).replace('.', ',').replace('-', '−') : '–';
+
+/* ---------- Bewegung ---------- */
+function onMotion(e) {
+  const t = performance.now() / 1000;
+  const ag = e.accelerationIncludingGravity || {};
+  const gx = num(ag.x), gy = num(ag.y), gz = num(ag.z);
+  const k = 0.04;
+  if (isFinite(gx)) S.gLP = [S.gLP[0] + (gx - S.gLP[0]) * k, S.gLP[1] + (gy - S.gLP[1]) * k, S.gLP[2] + (gz - S.gLP[2]) * k];
+  const a = e.acceleration;
+  let ax, ay, az;
+  if (a && isFinite(num(a.x))) { ax = a.x; ay = a.y; az = a.z; }
+  else { ax = gx - S.gLP[0]; ay = gy - S.gLP[1]; az = gz - S.gLP[2]; }
+  const r = e.rotationRate || {};
+  const wx = num(r.beta), wy = num(r.gamma), wz = num(r.alpha);
+  if (S.lastMt) { const dt = t - S.lastMt; if (dt > 0 && dt < 0.5) S.rate = S.rate ? S.rate * 0.97 + (1 / dt) * 0.03 : 1 / dt; }
+  S.lastMt = t; S.nEv++;
+
+  const am = Math.sqrt(ax * ax + ay * ay + az * az);
+  const gm = Math.sqrt(gx * gx + gy * gy + gz * gz);
+  if (am > S.accMax) S.accMax = am;
+  const wm = Math.sqrt((wx || 0) ** 2 + (wy || 0) ** 2 + (wz || 0) ** 2);
+  if (wm > S.gyrMax) S.gyrMax = wm;
+
+  // Neigung aus geglättetem Schwerevektor
+  const kt = 0.15;
+  if (isFinite(gx)) S.tg = [S.tg[0] + (gx - S.tg[0]) * kt, S.tg[1] + (gy - S.tg[1]) * kt, S.tg[2] + (gz - S.tg[2]) * kt];
+  const n = Math.hypot(S.tg[0], S.tg[1], S.tg[2]) || 1;
+  const vx = S.tg[0] / n, vy = S.tg[1] / n, vz = S.tg[2] / n;
+  S.pitch = Math.atan2(vy, Math.sqrt(vx * vx + vz * vz)) * DEG - S.zero.p;
+  S.roll = Math.atan2(vx, Math.sqrt(vy * vy + vz * vz)) * DEG - S.zero.r;
+  S.tot = Math.acos(Math.min(1, Math.abs(vz))) * DEG;
+  S.edgeRaw = Math.atan2(vx, Math.abs(vy) < 1e-6 ? 1e-6 : vy) * DEG;
+  let ed = S.edgeRaw - S.zero.e; while (ed > 180) ed -= 360; while (ed < -180) ed += 360; S.edge = ed;
+
+  // Längsbeschleunigung
+  const ax2 = $('carAxis').value, sg = ax2[0] === '-' ? -1 : 1, axn = ax2.slice(-1);
+  const raw = sg * (axn === 'x' ? ax : axn === 'y' ? ay : az);
+  S.alS = S.alS + (raw - S.alS) * 0.12; S.al = S.alS;
+  if (S.gpsOn || S.src === 'demo') { if (S.al < -S.dmax) S.dmax = -S.al; if (S.al > S.amax) S.amax = S.al; }
+
+  mot.push(t, { ax, ay, az, am, gx, gy, gz, gm, wx, wy, wz, al: S.al });
+
+  if (S.rec) {
+    S.rows.push([t - S.recT0, ax, ay, az, gx, gy, gz, wx, wy, wz, S.pitch, S.roll, S.edge,
+      S.mic ? S.db : NaN, S.mic ? S.fdom : NaN, S.gpsOn ? S.v * 3.6 : NaN, S.al, S.mark]);
+  }
+}
+
+async function startSensors() {
+  hideWarn();
+  stopDemo();
+  if (!window.isSecureContext) warn('Seite nicht über HTTPS geladen – Safari gibt die Sensoren dann nicht frei. Siehe Anleitung.');
+  if (typeof DeviceMotionEvent === 'undefined') { warn('Dieser Browser liefert keine Bewegungssensoren. „Demo“ zum Ausprobieren.'); return; }
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      const p = await DeviceMotionEvent.requestPermission();
+      if (p !== 'granted') { warn('Zugriff auf Bewegung abgelehnt. Safari-Tab schließen, Seite neu öffnen und erlauben (oder Einstellungen → Safari → Bewegungs- und Ausrichtungszugriff).'); return; }
+    }
+  } catch (err) { warn('Freigabe fehlgeschlagen: ' + err.message); return; }
+  window.removeEventListener('devicemotion', onMotion);
+  window.addEventListener('devicemotion', onMotion);
+  S.src = 'sensor'; S.nEv = 0; S.rate = 0; S.lastMt = 0;
+  $('startBtn').textContent = 'Sensoren laufen'; $('startBtn').classList.remove('pri'); $('startBtn').classList.add('on');
+  setTimeout(() => { if (S.src === 'sensor' && S.nEv === 0) warn('Keine Bewegungsdaten. Am PC gibt es keine Sensoren – „Demo“ verwenden.'); }, 2000);
+}
+
+/* ---------- Demo ---------- */
+let demoTimer = null, demoGps = null, demoLat = 48.0857, demoLon = 16.2833;
+const noise = s => (Math.random() * 2 - 1) * s;
+function drive(t) {
+  const c = t % 30;
+  if (c < 10) return { v: c * 1.389, a: 1.389 };
+  if (c < 18) return { v: 13.89, a: 0 };
+  if (c < 22) return { v: 13.89 - (c - 18) * 3.4725, a: -3.4725 };
+  return { v: 0, a: 0 };
+}
+function demoTick() {
+  const t = performance.now() / 1000 - S.demoT0, tp = t % 40, env = Math.exp(-tp / 25);
+  const w = 2 * Math.PI * 0.8;
+  const ax = 1.5 * env * Math.sin(w * tp) + noise(0.05);
+  const wz = 40 * env * Math.cos(w * tp) + noise(0.6);
+  const d = drive(t), al = d.a + noise(0.08);
+  const ay = 0.3 * Math.sin(2 * Math.PI * 2.5 * t) + noise(0.05), az = -al;
+  const t1 = 5 * Math.sin(t * 0.2) / DEG, t2 = 3 * Math.sin(t * 0.13) / DEG;
+  const gxv = G * Math.sin(t2), gyv = G * Math.sin(t1), gzv = G * Math.cos(t1) * Math.cos(t2);
+  onMotion({ acceleration: { x: ax, y: ay, z: az }, accelerationIncludingGravity: { x: ax + gxv, y: ay + gyv, z: az + gzv },
+    rotationRate: { alpha: wz, beta: noise(0.6), gamma: 90 + noise(1) } });
+}
+function startDemo() {
+  hideWarn();
+  window.removeEventListener('devicemotion', onMotion);
+  stopDemo();
+  S.src = 'demo'; S.demoT0 = performance.now() / 1000; S.rate = 0; S.lastMt = 0;
+  demoTimer = setInterval(demoTick, 1000 / 60);
+  $('demoBtn').classList.add('on'); $('demoBtn').textContent = 'Demo läuft';
+  $('startBtn').textContent = 'Sensoren starten'; $('startBtn').classList.add('pri'); $('startBtn').classList.remove('on');
+}
+function stopDemo() {
+  if (demoTimer) clearInterval(demoTimer); demoTimer = null;
+  if (demoGps) clearInterval(demoGps); demoGps = null;
+  if (S.src === 'demo') { S.src = null; S.gpsOn = false; }
+  $('demoBtn').classList.remove('on'); $('demoBtn').textContent = 'Demo';
+}
+
+/* ---------- Mikrofon ---------- */
+let ac = null, an = null, fData = null, tData = null, audioTimer = null;
+async function startMic() {
+  if (S.mic) return;
+  hideWarn();
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ac = ac || new AC();
+    if (ac.state === 'suspended') await ac.resume();
+    an = ac.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0.4;
+    const mute = ac.createGain(); mute.gain.value = 0; an.connect(mute); mute.connect(ac.destination);
+    if (S.src === 'demo') {
+      const g = ac.createGain(); g.gain.value = 0.25;
+      [[440, 1], [880, 0.35], [1320, 0.15]].forEach(p => { const o = ac.createOscillator(); o.frequency.value = p[0]; const og = ac.createGain(); og.gain.value = p[1]; o.connect(og); og.connect(g); o.start(); });
+      g.connect(an);
+    } else {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Mikrofon nur über HTTPS verfügbar.');
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      ac.createMediaStreamSource(st).connect(an);
+    }
+    fData = new Float32Array(an.frequencyBinCount); tData = new Float32Array(an.fftSize);
+    S.mic = true; $('sndBtn').textContent = 'Mikrofon läuft'; $('sndBtn').classList.remove('pri'); $('sndBtn').classList.add('on');
+    audioTimer = setInterval(audioTick, 100);
+  } catch (err) { warn('Mikrofon: ' + err.message); }
+}
+function audioTick() {
+  an.getFloatTimeDomainData(tData); an.getFloatFrequencyData(fData);
+  let s = 0; for (let i = 0; i < tData.length; i++) s += tData[i] * tData[i];
+  const db = 10 * Math.log10(s / tData.length + 1e-12);
+  S.db = Math.max(-120, db);
+  const now = performance.now();
+  if (S.db > S.pk || now - S.pkT > 2000) { S.pk = S.db; S.pkT = now; }
+  // dominante Frequenz
+  const bw = ac.sampleRate / an.fftSize, i0 = Math.ceil(30 / bw), i1 = Math.min(fData.length - 2, Math.floor(16000 / bw));
+  let im = i0, mx = -Infinity;
+  for (let i = i0; i <= i1; i++) if (fData[i] > mx) { mx = fData[i]; im = i; }
+  const sorted = Array.prototype.slice.call(fData, i0, i1).sort((a, b) => a - b);
+  const med = sorted[sorted.length >> 1];
+  if (mx > -90 && mx - med > 15) {
+    const a = fData[im - 1], b = fData[im], c = fData[im + 1], den = a - 2 * b + c;
+    const dlt = den !== 0 ? 0.5 * (a - c) / den : 0;
+    S.fdom = (im + Math.max(-0.5, Math.min(0.5, dlt))) * bw;
+  } else S.fdom = NaN;
+  aud.push(now / 1000, { db: S.db });
+}
+const NOTES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','H'];
+function noteName(f) {
+  if (!isFinite(f) || f < 20) return '–';
+  const n = 12 * Math.log2(f / 440) + 69, r = Math.round(n), cents = Math.round((n - r) * 100);
+  return NOTES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1) + ' ' + (cents >= 0 ? '+' : '−') + Math.abs(cents) + ' ct';
+}
+
+/* ---------- GPS ---------- */
+let geoId = null;
+function hav(a, b, c, d) {
+  const R = 6371000, p1 = a / DEG, p2 = c / DEG, dp = (c - a) / DEG, dl = (d - b) / DEG;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function onPos(p) {
+  const c = p.coords, t = p.timestamp / 1000;
+  let v = num(c.speed); if (v < 0) v = NaN;
+  if (S.gLast) {
+    const d = hav(S.gLast.la, S.gLast.lo, c.latitude, c.longitude), dt = t - S.gLast.t;
+    if (c.accuracy < 30 && dt > 0) { if (!isFinite(v)) v = d / dt; if (v > 0.5) S.dist += d; }
+  }
+  S.gLast = { la: c.latitude, lo: c.longitude, t };
+  S.v = v; S.gacc = c.accuracy; if (v > S.vmax) S.vmax = v;
+  gps.push(performance.now() / 1000, { v: isFinite(v) ? v * 3.6 : NaN });
+}
+function startGps() {
+  hideWarn();
+  if (S.src === 'demo') {
+    if (demoGps) return;
+    demoGps = setInterval(() => {
+      const t = performance.now() / 1000 - S.demoT0, d = drive(t);
+      demoLat += d.v / 111320;
+      onPos({ coords: { latitude: demoLat, longitude: demoLon, speed: d.v + noise(0.15), accuracy: 5 }, timestamp: Date.now() });
+    }, 1000);
+  } else {
+    if (!navigator.geolocation) { warn('Kein GPS im Browser verfügbar.'); return; }
+    if (geoId !== null) return;
+    geoId = navigator.geolocation.watchPosition(onPos, err => warn('GPS: ' + err.message + ' (Einstellungen → Datenschutz → Ortungsdienste → Safari-Websites)'),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }
+  S.gpsOn = true; $('gpsBtn').textContent = 'GPS läuft'; $('gpsBtn').classList.remove('pri'); $('gpsBtn').classList.add('on');
+}
+
+/* ---------- FFT ---------- */
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b;
+    if (i < j) { let x = re[i]; re[i] = re[j]; re[j] = x; x = im[i]; im[i] = im[j]; im[j] = x; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let j = 0; j < len / 2; j++) {
+        const a = i + j, b = a + len / 2;
+        const xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+const OSC = { f: NaN, A: NaN, res: NaN, spec: null, fs: 0, tEnd: 0 };
+function analyse() {
+  const key = $('oscAxis').value, win = +$('oscWin').value, N = 1024;
+  const tEnd = S.hold ? S.holdT : mot.lastT(), t0 = tEnd - win;
+  const ts = [], vs = [];
+  for (let j = mot.len - 1; j >= 0; j--) { const i = mot.at(j); if (mot.t[i] < t0) break; if (mot.t[i] > tEnd) continue; ts.push(mot.t[i]); vs.push(mot.c[key][i]); }
+  ts.reverse(); vs.reverse();
+  if (ts.length < 32) { OSC.f = NaN; OSC.spec = null; return; }
+  const span = ts[ts.length - 1] - ts[0], fs = (N - 1) / span;
+  const re = new Float64Array(N), im = new Float64Array(N);
+  let p = 0, mean = 0, lo = Infinity, hi = -Infinity;
+  for (let n = 0; n < N; n++) {
+    const tt = ts[0] + n / fs; while (p < ts.length - 2 && ts[p + 1] < tt) p++;
+    const u = (tt - ts[p]) / ((ts[p + 1] - ts[p]) || 1), v = vs[p] + (vs[p + 1] - vs[p]) * Math.max(0, Math.min(1, u));
+    re[n] = isFinite(v) ? v : 0; mean += re[n];
+  }
+  mean /= N;
+  for (let n = 0; n < N; n++) { const v = re[n]; if (v < lo) lo = v; if (v > hi) hi = v; re[n] = (v - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * n / (N - 1))); }
+  fft(re, im);
+  const half = N / 2, mag = new Float64Array(half);
+  for (let k = 0; k < half; k++) mag[k] = Math.hypot(re[k], im[k]);
+  const kmin = Math.max(1, Math.ceil(0.15 * N / fs));
+  let km = kmin; for (let k = kmin; k < half - 1; k++) if (mag[k] > mag[km]) km = k;
+  const a = mag[km - 1], b = mag[km], c = mag[km + 1], den = a - 2 * b + c;
+  const dlt = den !== 0 ? 0.5 * (a - c) / den : 0;
+  OSC.f = (km + Math.max(-0.5, Math.min(0.5, dlt))) * fs / N;
+  OSC.A = (hi - lo) / 2; OSC.res = 1 / span; OSC.spec = mag; OSC.fs = fs; OSC.km = km;
+  OSC.sig = { ts, vs };
+}
+
+/* ---------- Zeichnen ---------- */
+let C = {};
+function readColors() { const cs = getComputedStyle(document.documentElement); ['x','y','z','m','acc','grid','muted','ink','line','rec'].forEach(k => C[k] = cs.getPropertyValue('--' + k).trim()); }
+readColors();
+if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: light)'); const f = () => setTimeout(readColors, 50); mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener(f); }
+
+const canv = {};
+['cvAcc','cvOscT','cvOscF','cvTilt','cvGyr','cvSnd','cvSndH','cvCarA','cvCarV'].forEach(id => {
+  const cv = $(id); canv[id] = cv;
+  const fit = () => { const r = cv.getBoundingClientRect(); if (r.width) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); } };
+  const ro = new ResizeObserver(fit); ro.observe(cv);
+});
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+function lbl(v) { const a = Math.abs(v); return (a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1) : v.toFixed(2)).replace('.', ',').replace('-', '−'); }
+
+function axes(ctx, W, H, x0, y0, pw, ph, lo, hi) {
+  const d = dpr; ctx.font = (11 * d) + 'px -apple-system,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+  const st = niceStep((hi - lo) / 4);
+  ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted; ctx.lineWidth = d;
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) {
+    const y = y0 + (hi - v) / (hi - lo) * ph;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + pw, y); ctx.stroke();
+    ctx.fillText(lbl(Math.abs(v) < st / 1e6 ? 0 : v), x0 - 5 * d, y);
+  }
+}
+function lineChart(id, buf, series, win, st, unit) {
+  const cv = canv[id], ctx = cv.getContext('2d'), W = cv.width, H = cv.height; if (!W || !H) return;
+  const d = dpr; ctx.clearRect(0, 0, W, H);
+  const x0 = 42 * d, y0 = 10 * d, pw = W - x0 - 10 * d, ph = H - y0 - 22 * d;
+  const tEnd = S.hold ? S.holdT : performance.now() / 1000, t0 = tEnd - win;
+  let lo = Infinity, hi = -Infinity, j0 = buf.len;
+  for (let j = buf.len - 1; j >= 0; j--) { const i = buf.at(j); if (buf.t[i] < t0) break; j0 = j; if (buf.t[i] > tEnd) continue;
+    for (const s of series) { const v = buf.c[s.k][i]; if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } } }
+  if (st.fixed) { lo = st.fixed[0]; hi = st.fixed[1]; }
+  else {
+    if (!isFinite(lo)) { lo = -1; hi = 1; }
+    const mid = (lo + hi) / 2, span = Math.max(hi - lo, st.min || 1) * 1.2; lo = mid - span / 2; hi = mid + span / 2;
+    if (st.lo === undefined || !isFinite(st.lo)) { st.lo = lo; st.hi = hi; }
+    st.lo = lo < st.lo ? lo : st.lo + (lo - st.lo) * 0.04; st.hi = hi > st.hi ? hi : st.hi + (hi - st.hi) * 0.04;
+    lo = st.lo; hi = st.hi;
+  }
+  axes(ctx, W, H, x0, y0, pw, ph, lo, hi);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = C.muted;
+  ctx.fillText('−' + win + ' s', x0 + 14 * d, H - 6 * d); ctx.fillText('−' + (win / 2) + ' s', x0 + pw / 2, H - 6 * d);
+  ctx.textAlign = 'right'; ctx.fillText(unit + '   0 s', x0 + pw, H - 6 * d);
+  ctx.lineWidth = 1.6 * d; ctx.lineJoin = 'round';
+  for (const s of series) {
+    ctx.strokeStyle = C[s.c]; ctx.beginPath(); let pen = false;
+    for (let j = j0; j < buf.len; j++) {
+      const i = buf.at(j), t = buf.t[i]; if (t > tEnd) break; const v = buf.c[s.k][i];
+      if (!isFinite(v)) { pen = false; continue; }
+      const x = x0 + (t - t0) / win * pw, y = y0 + (hi - v) / (hi - lo) * ph;
+      if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true; }
+    }
+    ctx.stroke();
+  }
+}
+const RS = { acc: {}, gyr: { min: 20 }, sndh: { fixed: [-100, 0] }, carA: { min: 2 }, carV: { min: 20 } };
+
+function drawOsc() {
+  // Zeitsignal im Analysefenster
+  let cv = canv.cvOscT, ctx = cv.getContext('2d'), W = cv.width, H = cv.height, d = dpr;
+  if (!W) return; ctx.clearRect(0, 0, W, H);
+  const x0 = 42 * d, y0 = 10 * d, pw = W - x0 - 10 * d, ph = H - y0 - 22 * d;
+  ctx.font = (11 * d) + 'px -apple-system,sans-serif';
+  if (OSC.sig && OSC.sig.ts.length > 1) {
+    const ts = OSC.sig.ts, vs = OSC.sig.vs; let lo = Infinity, hi = -Infinity;
+    for (const v of vs) if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const m = (lo + hi) / 2, sp = Math.max(hi - lo, 0.2) * 1.2; lo = m - sp / 2; hi = m + sp / 2;
+    axes(ctx, W, H, x0, y0, pw, ph, lo, hi);
+    const t0 = ts[0], win = ts[ts.length - 1] - t0;
+    ctx.strokeStyle = C.acc; ctx.lineWidth = 1.6 * d; ctx.beginPath();
+    for (let i = 0; i < ts.length; i++) { const x = x0 + (ts[i] - t0) / win * pw, y = y0 + (hi - vs[i]) / (hi - lo) * ph; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.fillText('Analysefenster ' + win.toFixed(1).replace('.', ',') + ' s', x0 + pw, H - 6 * d);
+  }
+  // Spektrum
+  cv = canv.cvOscF; ctx = cv.getContext('2d'); W = cv.width; H = cv.height; if (!W) return; ctx.clearRect(0, 0, W, H);
+  const yb = H - 22 * d, ph2 = yb - y0;
+  ctx.font = (11 * d) + 'px -apple-system,sans-serif';
+  if (!OSC.spec) return;
+  const N = OSC.spec.length * 2, fny = OSC.fs / 2;
+  let fmax = +$('oscFmax').value || fny; fmax = Math.min(fmax, fny);
+  const kmax = Math.min(OSC.spec.length - 1, Math.floor(fmax * N / OSC.fs));
+  let mx = 1e-9; for (let k = 1; k <= kmax; k++) if (OSC.spec[k] > mx) mx = OSC.spec[k];
+  const step = niceStep(fmax / 5);
+  ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted; ctx.lineWidth = d; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  for (let f = 0; f <= fmax + 1e-9; f += step) { const x = x0 + f / fmax * pw; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, yb); ctx.stroke(); ctx.fillText(lbl(f), x, H - 6 * d); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('Frequenz in Hz', x0 + pw, y0 + 2 * d);
+  ctx.beginPath(); ctx.moveTo(x0, yb);
+  for (let k = 0; k <= kmax; k++) { const f = k * OSC.fs / N, x = x0 + f / fmax * pw, y = yb - OSC.spec[k] / mx * ph2 * 0.95; ctx.lineTo(x, y); }
+  ctx.lineTo(x0 + kmax * OSC.fs / N / fmax * pw, yb); ctx.closePath();
+  ctx.globalAlpha = 0.25; ctx.fillStyle = C.acc; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = C.acc; ctx.lineWidth = 1.6 * d; ctx.stroke();
+  if (isFinite(OSC.f) && OSC.f <= fmax) {
+    const x = x0 + OSC.f / fmax * pw; ctx.strokeStyle = C.ink; ctx.setLineDash([4 * d, 4 * d]); ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, yb); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.ink; ctx.textAlign = x > x0 + pw * 0.7 ? 'right' : 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(' ' + fmt(OSC.f, 3) + ' Hz ', x, y0 + 2 * d);
+  }
+}
+
+function drawTilt() {
+  const cv = canv.cvTilt, ctx = cv.getContext('2d'), W = cv.width, H = cv.height, d = dpr; if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 14 * d;
+  ctx.lineWidth = d; ctx.strokeStyle = C.grid;
+  for (const f of [1, 0.5, 0.25]) { ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 2 * Math.PI); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+  ctx.font = (11 * d) + 'px -apple-system,sans-serif'; ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('20°', cx + R * 0.02, cy - R + 14 * d); ctx.fillText('10°', cx + R * 0.02, cy - R * 0.5 + 14 * d); ctx.fillText('5°', cx + R * 0.02, cy - R * 0.25 + 14 * d);
+  if (S.tiltMode === 'flat') {
+    if (!isFinite(S.roll)) return;
+    const sc = R / 20; let bx = -S.roll * sc, by = S.pitch * sc; const L = Math.hypot(bx, by); if (L > R) { bx *= R / L; by *= R / L; }
+    const ok = Math.hypot(S.roll, S.pitch) < 0.5;
+    ctx.fillStyle = ok ? C.y : C.acc; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(cx + bx, cy + by, 18 * d, 0, 2 * Math.PI); ctx.fill(); ctx.globalAlpha = 1;
+  } else {
+    if (!isFinite(S.edge)) return;
+    const a = S.edge / DEG; ctx.strokeStyle = C.acc; ctx.lineWidth = 4 * d; ctx.beginPath();
+    ctx.moveTo(cx - R * Math.cos(a), cy - R * Math.sin(a)); ctx.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); ctx.stroke();
+    ctx.strokeStyle = C.muted; ctx.lineWidth = d; ctx.setLineDash([5 * d, 5 * d]); ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function drawSnd() {
+  const cv = canv.cvSnd, ctx = cv.getContext('2d'), W = cv.width, H = cv.height, d = dpr; if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  const x0 = 42 * d, y0 = 10 * d, pw = W - x0 - 10 * d, yb = H - 22 * d, ph = yb - y0, lo = -110, hi = -10;
+  axes(ctx, W, H, x0, y0, pw, ph, lo, hi);
+  const fmin = 20, fmaxA = ac ? Math.min(20000, ac.sampleRate / 2) : 20000, L1 = Math.log10(fmin), L2 = Math.log10(fmaxA);
+  ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { if (f > fmaxA) continue; const x = x0 + (Math.log10(f) - L1) / (L2 - L1) * pw; ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, yb); ctx.stroke(); ctx.fillText(f >= 1000 ? (f / 1000) + 'k' : String(f), x, H - 6 * d); }
+  ctx.textAlign = 'right'; ctx.fillText('Hz', x0 - 6 * d, H - 6 * d);
+  if (!S.mic) return;
+  if (!S.hold) an.getFloatFrequencyData(fData);
+  const bw = ac.sampleRate / an.fftSize;
+  ctx.strokeStyle = C.z; ctx.lineWidth = 1.4 * d; ctx.beginPath(); let pen = false;
+  for (let px = 0; px <= pw; px += d) {
+    const fa = Math.pow(10, L1 + px / pw * (L2 - L1)), fb = Math.pow(10, L1 + (px + d) / pw * (L2 - L1));
+    let ia = Math.floor(fa / bw), ib = Math.max(ia, Math.floor(fb / bw)), m = -Infinity;
+    for (let i = ia; i <= ib && i < fData.length; i++) if (fData[i] > m) m = fData[i];
+    if (!isFinite(m)) continue; const y = y0 + (hi - Math.max(lo, Math.min(hi, m))) / (hi - lo) * ph;
+    if (pen) ctx.lineTo(x0 + px, y); else { ctx.moveTo(x0 + px, y); pen = true; }
+  }
+  ctx.stroke();
+  if (isFinite(S.fdom)) { const x = x0 + (Math.log10(S.fdom) - L1) / (L2 - L1) * pw; ctx.strokeStyle = C.ink; ctx.setLineDash([4 * d, 4 * d]); ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, yb); ctx.stroke(); ctx.setLineDash([]); }
+}
+
+/* ---------- Anzeige ---------- */
+function texts() {
+  const last = mot.len ? mot.at(mot.len - 1) : -1;
+  const g = k => last >= 0 ? mot.c[k][last] : NaN;
+  const st = S.src === 'demo' ? 'Demo · ' : S.src === 'sensor' ? '' : '';
+  $('status').textContent = S.src ? (st + (S.rate ? Math.round(S.rate) + ' Hz' : 'warte…') + (S.mic ? ' · Mikro' : '') + (S.gpsOn ? ' · GPS' : '')) : 'Sensoren aus';
+  switch (S.tab) {
+    case 'acc': {
+      const p = S.accMode === 'g' ? 'g' : 'a';
+      $('accX').textContent = fmt(g(p === 'g' ? 'gx' : 'ax'), 2); $('accY').textContent = fmt(g(p === 'g' ? 'gy' : 'ay'), 2);
+      $('accZ').textContent = fmt(g(p === 'g' ? 'gz' : 'az'), 2); $('accM').textContent = fmt(g(p === 'g' ? 'gm' : 'am'), 2);
+      $('accMax').textContent = fmt(S.accMax, 2); break; }
+    case 'osc': {
+      const ax = $('oscAxis').value, u = ax[0] === 'w' ? ' °/s' : ' m/s²';
+      $('oscF').innerHTML = isFinite(OSC.f) ? fmt(OSC.f, 3) + '<i>Hz</i>' : '–';
+      $('oscT').innerHTML = isFinite(OSC.f) ? fmt(1 / OSC.f, 3) + '<i>s</i>' : '–';
+      $('oscA').innerHTML = isFinite(OSC.A) ? fmt(OSC.A, 2) + '<i>' + u + '</i>' : '–';
+      $('oscRes').innerHTML = isFinite(OSC.res) ? '±' + fmt(OSC.res / 2, 2) + '<i>Hz</i>' : '–';
+      const T = 1 / OSC.f, L = parseFloat(String($('penL').value).replace(',', '.')), m = parseFloat(String($('sprM').value).replace(',', '.'));
+      $('penG').textContent = isFinite(T) && L > 0 ? fmt(4 * Math.PI * Math.PI * L / (T * T), 2) + ' m/s²' : '–';
+      $('sprC').textContent = isFinite(T) && m > 0 ? fmt(4 * Math.PI * Math.PI * m / (T * T), 1) + ' N/m' : '–';
+      break; }
+    case 'tilt': {
+      $('tiltP').innerHTML = fmt(S.pitch, 1) + '<i>°</i>'; $('tiltR').innerHTML = fmt(S.roll, 1) + '<i>°</i>';
+      if (S.tiltMode === 'flat') {
+        $('tiltBigL').textContent = 'Neigung gesamt'; $('tiltBig').innerHTML = fmt(Math.hypot(S.pitch, S.roll), 1) + '<i>°</i>';
+        const t = Math.tan(Math.hypot(S.pitch, S.roll) / DEG) * 100; $('tiltPct').innerHTML = fmt(t, 1) + '<i>%</i>';
+      } else {
+        $('tiltBigL').textContent = 'Winkel der Kante'; $('tiltBig').innerHTML = fmt(S.edge, 1) + '<i>°</i>';
+        const t = Math.abs(S.edge) < 85 ? Math.tan(S.edge / DEG) * 100 : NaN; $('tiltPct').innerHTML = fmt(t, 1) + '<i>%</i>';
+      }
+      break; }
+    case 'gyr':
+      $('gyrX').textContent = fmt(g('wx'), 1); $('gyrY').textContent = fmt(g('wy'), 1); $('gyrZ').textContent = fmt(g('wz'), 1);
+      $('gyrRpm').innerHTML = fmt(Math.abs(g('wz')) / 6, 1) + '<i>U/min</i>'; $('gyrMax').innerHTML = fmt(S.gyrMax, 0) + '<i>°/s</i>'; break;
+    case 'snd':
+      $('sndDb').textContent = fmt(S.db, 1); $('sndPk').textContent = S.mic ? fmt(S.pk, 1) : '–';
+      $('sndF').innerHTML = isFinite(S.fdom) ? fmt(S.fdom, 1) + '<i>Hz</i>' : '–';
+      $('sndNote').textContent = noteName(S.fdom); $('sndRpm').innerHTML = isFinite(S.fdom) ? fmt(S.fdom * 60, 0) + '<i>/min</i>' : '–';
+      $('sndBar').style.width = isFinite(S.db) ? Math.max(0, Math.min(100, (S.db + 90) / 90 * 100)) + '%' : '0'; break;
+    case 'car':
+      $('carV').innerHTML = fmt(S.v * 3.6, 1) + '<i>km/h</i>';
+      $('carA').innerHTML = fmt(S.al, 2) + '<i>m/s²</i>'; $('carAg').textContent = fmt(S.al / G, 2) + ' g';
+      $('carDmax').innerHTML = fmt(S.dmax, 2) + '<i>m/s²</i>'; $('carAmax').innerHTML = fmt(S.amax, 2) + '<i>m/s²</i>';
+      $('carDist').innerHTML = S.dist >= 1000 ? fmt(S.dist / 1000, 2) + '<i>km</i>' : fmt(S.dist, 0) + '<i>m</i>';
+      $('carVmax').innerHTML = fmt(S.vmax * 3.6, 1) + '<i>km/h</i>'; $('carAcc').innerHTML = isFinite(S.gacc) ? '±' + fmt(S.gacc, 0) + '<i>m</i>' : '–'; break;
+  }
+  if (S.rec) { const d = performance.now() / 1000 - S.recT0; $('recInfo').innerHTML = fmt(d, 1) + ' s' + (S.mark ? ' · M' + S.mark : '') + '<br>' + S.rows.length + ' Zeilen'; }
+}
+
+let frame = 0, lastTxt = 0, lastAn = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (document.hidden || S.hold) return;
+  if (++frame % 2) return; // ~30 fps reicht, spart Akku
+  switch (S.tab) {
+    case 'acc': {
+      const p = S.accMode === 'g';
+      lineChart('cvAcc', mot, [{ k: p ? 'gx' : 'ax', c: 'x' }, { k: p ? 'gy' : 'ay', c: 'y' }, { k: p ? 'gz' : 'az', c: 'z' }], +$('accWin').value, RS.acc, 'm/s²'); break; }
+    case 'osc': if (now - lastAn > 400) { lastAn = now; analyse(); drawOsc(); } break;
+    case 'tilt': drawTilt(); break;
+    case 'gyr': lineChart('cvGyr', mot, [{ k: 'wx', c: 'x' }, { k: 'wy', c: 'y' }, { k: 'wz', c: 'z' }], +$('gyrWin').value, RS.gyr, '°/s'); break;
+    case 'snd': drawSnd(); lineChart('cvSndH', aud, [{ k: 'db', c: 'y' }], 30, RS.sndh, 'dBFS'); break;
+    case 'car': lineChart('cvCarA', mot, [{ k: 'al', c: 'acc' }], 30, RS.carA, 'm/s²'); lineChart('cvCarV', gps, [{ k: 'v', c: 'z' }], 120, RS.carV, 'km/h'); break;
+  }
+  if (now - lastTxt > 120) { lastTxt = now; texts(); }
+}
+requestAnimationFrame(loop);
+
+/* ---------- Aufnahme & Export ---------- */
+const HEAD = ['t_s','ax_ms2','ay_ms2','az_ms2','ax_g_ms2','ay_g_ms2','az_g_ms2','wx_dps','wy_dps','wz_dps','laengs_deg','quer_deg','kante_deg','pegel_dBFS','f_dom_Hz','v_kmh','a_laengs_ms2','marke'];
+function buildCsv() {
+  const de = $('fmt').value === 'de', sep = de ? ';' : ',';
+  const f = (v, i) => !isFinite(v) ? '' : (i === HEAD.length - 1 ? String(v) : (de ? v.toFixed(4).replace('.', ',') : v.toFixed(4)));
+  const out = [HEAD.join(sep)];
+  for (const r of S.rows) out.push(r.map(f).join(sep));
+  return out.join('\r\n');
+}
+function fname() { const d = new Date(), p = n => String(n).padStart(2, '0'); return 'messlabor_' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + '-' + p(d.getMinutes()) + '.csv'; }
+let lastName = '';
+$('recBtn').addEventListener('click', () => {
+  if (!S.rec) {
+    if (!S.src) { warn('Erst „Sensoren starten“ oder „Demo“.'); return; }
+    S.rows = []; S.mark = 0; S.recT0 = performance.now() / 1000; S.rec = true;
+    $('recBtn').textContent = '■ Stopp'; $('recBtn').classList.add('on'); $('expBtn').disabled = true;
+  } else {
+    S.rec = false; $('recBtn').textContent = '● Aufnahme'; $('recBtn').classList.remove('on');
+    lastName = fname();
+    $('recInfo').innerHTML = fmt(S.rows.length ? S.rows[S.rows.length - 1][0] : 0, 1) + ' s gespeichert<br>' + S.rows.length + ' Zeilen';
+    $('expBtn').disabled = S.rows.length === 0;
+  }
+});
+$('markBtn').addEventListener('click', () => { S.mark++; if (!S.rec) $('recInfo').textContent = 'Marke ' + S.mark + ' (wird bei Aufnahme gespeichert)'; });
+$('expBtn').addEventListener('click', () => { $('dlg').classList.add('open'); $('csvBox').style.display = 'none'; $('expNote').textContent = S.rows.length + ' Zeilen, Datei: ' + lastName; });
+$('closeBtn').addEventListener('click', () => $('dlg').classList.remove('open'));
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').classList.remove('open'); });
+$('shareBtn').addEventListener('click', async () => {
+  const txt = buildCsv();
+  try {
+    const file = new File([txt], lastName, { type: 'text/csv' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: lastName }); return; }
+    $('expNote').textContent = 'Teilen wird hier nicht unterstützt – „Herunterladen“ oder „Kopieren“ verwenden.';
+  } catch (err) { if (err.name !== 'AbortError') $('expNote').textContent = 'Teilen fehlgeschlagen: ' + err.message; }
+});
+$('dlBtn').addEventListener('click', () => {
+  const blob = new Blob(['﻿' + buildCsv()], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = lastName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+$('copyBtn').addEventListener('click', async () => {
+  const txt = buildCsv(), box = $('csvBox'); box.value = txt; box.style.display = 'block';
+  try { await navigator.clipboard.writeText(txt); $('expNote').textContent = 'In die Zwischenablage kopiert.'; }
+  catch (e) { box.focus(); box.select(); try { document.execCommand('copy'); $('expNote').textContent = 'Kopiert.'; } catch (e2) { $('expNote').textContent = 'Text markieren und manuell kopieren.'; } }
+});
+
+/* ---------- Bedienung ---------- */
+function warn(t) { const w = $('warn'); w.textContent = t; w.style.display = 'block'; }
+function hideWarn() { $('warn').style.display = 'none'; }
+$('startBtn').addEventListener('click', startSensors);
+$('demoBtn').addEventListener('click', () => { if (S.src === 'demo') stopDemo(); else startDemo(); });
+$('holdBtn').addEventListener('click', () => {
+  S.hold = !S.hold; S.holdT = performance.now() / 1000;
+  $('holdBtn').textContent = S.hold ? 'Weiter' : 'Halt'; $('holdBtn').classList.toggle('on', S.hold);
+});
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('act', b.dataset.tab === t));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('act', s.id === t));
+  try { localStorage.setItem('ml_tab', t); } catch (e) {}
+  lastAn = 0; lastTxt = 0;
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+function seg(id, fn) { $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('act', x === b)); fn(b.dataset.v); }); }
+seg('accMode', v => { S.accMode = v; RS.acc = {}; });
+seg('tiltMode', v => { S.tiltMode = v; });
+$('accReset').addEventListener('click', () => { S.accMax = 0; });
+$('gyrReset').addEventListener('click', () => { S.gyrMax = 0; });
+$('carReset').addEventListener('click', () => { S.dmax = 0; S.amax = 0; S.dist = 0; S.vmax = 0; gps.clear(); });
+$('carAxis').addEventListener('change', () => { S.dmax = 0; S.amax = 0; });
+$('tiltZero').addEventListener('click', () => {
+  S.zero.p += S.pitch; S.zero.r += S.roll; S.zero.e = S.edgeRaw;
+});
+$('tiltUnzero').addEventListener('click', () => { S.zero = { p: 0, r: 0, e: 0 }; });
+$('sndBtn').addEventListener('click', startMic);
+$('gpsBtn').addEventListener('click', startGps);
+['oscAxis', 'oscWin', 'oscFmax'].forEach(id => $(id).addEventListener('change', () => { lastAn = 0; }));
+try { const t = localStorage.getItem('ml_tab'); if (t && $(t)) setTab(t); } catch (e) {}
+if (!window.isSecureContext) warn('Hinweis: Seite ist nicht über HTTPS geladen – auf dem iPhone funktionieren die Sensoren nur über HTTPS. „Demo“ geht immer.');
+}
+</script>
+</body>
+</html>
