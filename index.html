@@ -42,9 +42,14 @@ h1{font-size:22px;margin:0;letter-spacing:-.01em}
 .acts{display:flex;gap:8px;margin-top:8px}
 .acts button{flex:1 1 auto;min-height:42px;padding:0 10px;white-space:nowrap}
 .acts #holdBtn{flex:0 0 auto}
-nav{display:flex;gap:6px;overflow-x:auto;padding:6px 14px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:sticky;top:0;background:var(--bg);z-index:5}
-nav::-webkit-scrollbar{display:none}
-nav button{flex:none;min-height:38px;border-radius:19px;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{flex:1 1 auto;min-height:38px;border-radius:19px;font-size:15px;padding:0 10px;white-space:nowrap}
+#helpBtn{flex:0 0 auto;min-width:44px;font-weight:700}
+.cal{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.cal td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.cal td.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ok{color:var(--y);font-weight:600}.bad{color:var(--rec);font-weight:600}
+.msg{font-size:14px;min-height:1.4em;margin:6px 0}
 nav button.act{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 section{display:none;padding:4px 14px 14px}
 section.act{display:block}
@@ -94,6 +99,7 @@ footer button{padding:0 12px}
     <button class="pri" id="startBtn">Sensoren starten</button>
     <button id="demoBtn">Demo</button>
     <button id="holdBtn">Halt</button>
+    <button id="helpBtn" aria-label="Hilfe">?</button>
   </div>
 </header>
 <div class="warn" id="warn"></div>
@@ -104,7 +110,7 @@ footer button{padding:0 12px}
   <button data-tab="gyr">Drehrate</button>
   <button data-tab="snd">Akustik</button>
   <button data-tab="car">Fahrt</button>
-  <button data-tab="help">Hilfe</button>
+  <button data-tab="cal">Kalibrierung</button>
 </nav>
 
 <section id="acc" class="act">
@@ -207,13 +213,43 @@ footer button{padding:0 12px}
   <p class="note">Vorzeichen prüfen: Beim Anfahren muss „a längs“ positiv sein, sonst Fahrtrichtung umstellen. GPS liefert etwa 1 Wert pro Sekunde und braucht freien Himmel. Nur als Beifahrer bedienen.</p>
 </section>
 
+<section id="cal">
+  <p class="note">Jedes Handy misst etwas daneben (Offset) und etwas zu viel oder zu wenig (Skalierung). Die Kalibrierung wird auf diesem Gerät im Browser gespeichert und auf alle Anzeigen und Aufnahmen angewendet. Vorher „Sensoren starten“.</p>
+  <div class="box"><h3>1 · Ruhe-Nullpunkt (Gyroskop)</h3>
+    <p class="note">Handy flach auf den Tisch legen, nicht berühren. Misst 3 s lang die Drehrate in Ruhe – die sollte 0 sein – und zieht sie künftig ab. Auch der Rest-Offset der Beschleunigung ohne g wird dabei genullt.</p>
+    <div class="row"><button class="pri" id="calRestBtn">Ruhe-Nullpunkt messen</button></div>
+    <div class="msg" id="calRestMsg"></div>
+    <table class="cal"><tr><td>Gyro-Offset ω<sub>x</sub>, ω<sub>y</sub>, ω<sub>z</sub></td><td class="v" id="calW">–</td></tr>
+      <tr><td>Rest a<sub>x</sub>, a<sub>y</sub>, a<sub>z</sub> (ohne g)</td><td class="v" id="calL">–</td></tr></table>
+  </div>
+  <div class="box"><h3>2 · Beschleunigungssensor (6-Lagen-Methode)</h3>
+    <p class="note">In jeder Lage zeigt genau eine Achse senkrecht nach oben oder unten und misst ±g. Aus den beiden Werten jeder Achse folgen Offset b = (a₁ + a₂)/2 und Skalierung s = (a₁ − a₂)/(2g). Handy jeweils ruhig hinlegen bzw. an ein Buch lehnen, dann „Lage messen“ – welche Lage es ist, erkennt die App selbst. Reihenfolge egal.</p>
+    <table class="cal">
+      <tr><td><b>z</b> · flach: Display oben / Display unten</td><td class="v" id="calPz">– / –</td></tr>
+      <tr><td><b>y</b> · hochkant: auf Unterkante / auf Oberkante</td><td class="v" id="calPy">– / –</td></tr>
+      <tr><td><b>x</b> · quer: auf linker / auf rechter Kante</td><td class="v" id="calPx">– / –</td></tr>
+    </table>
+    <div class="row"><button class="pri" id="calSideBtn">Lage messen (2 s)</button></div>
+    <div class="msg" id="calSideMsg"></div>
+    <table class="cal"><tr><td>Offset b<sub>x</sub>, b<sub>y</sub>, b<sub>z</sub> in m/s²</td><td class="v" id="calB">–</td></tr>
+      <tr><td>Skalierung s<sub>x</sub>, s<sub>y</sub>, s<sub>z</sub></td><td class="v" id="calS">–</td></tr>
+      <tr><td>|g| in Ruhe jetzt</td><td class="v" id="calG">–</td></tr></table>
+  </div>
+  <div class="box"><h3>3 · Mikrofon-Pegel (optional)</h3>
+    <p class="note">Neben einen echten Schallpegelmesser halten, gleichmäßiges Geräusch (z. B. Rauschen) abspielen und die Differenz eintragen. Danach zeigt die App „dB (kal.)“. Grobe Näherung: ohne A-Bewertung, nur für ähnliche Geräusche und Lautstärken.</p>
+    <div class="row"><label for="calDb">Korrektur in dB</label><input id="calDb" type="number" inputmode="decimal" step="0.5" value="0"></div>
+  </div>
+  <div class="row"><button id="calReset">Kalibrierung löschen</button></div>
+  <p class="note" id="calInfo"></p>
+</section>
+
 <section id="help">
   <h3>Start</h3>
   <p>„Sensoren starten“ antippen und den Zugriff auf Bewegung erlauben. Mikrofon und GPS werden in ihren Reitern separat gestartet. „Demo“ erzeugt künstliche Daten – zum Ausprobieren am PC.</p>
   <h3>Grenzen ehrlich</h3>
   <ul>
     <li>Safari liefert Bewegungsdaten mit etwa 60 Hz (Anzeige oben). Damit sind Schwingungen bis etwa 25 Hz messbar, Maschinenvibrationen im kHz-Bereich nicht.</li>
-    <li>Sensoren sind nicht kalibriert; Offsets von einigen Zehntel m/s² bzw. 1–2° sind normal. Nullpunkt nutzen.</li>
+    <li>Ab Werk misst jedes Handy etwas daneben (einige Zehntel m/s² bzw. 1–2°). Im Reiter „Kalibrierung“ lässt sich das je Gerät korrigieren; die Kalibrierung bleibt im Browser gespeichert.</li>
     <li>Mikrofon: nur relativer Pegel, Frequenzen dagegen gut.</li>
     <li>Display muss an bleiben: Einstellungen → Anzeige &amp; Helligkeit → Automatische Sperre → Nie. Hochformat-Sperre im Kontrollzentrum aktivieren.</li>
   </ul>
@@ -284,21 +320,45 @@ const S = {
   rec: false, rows: [], recT0: 0, mark: 0, csv: ''
 };
 const num = v => (typeof v === 'number' && isFinite(v)) ? v : NaN;
-const fmt = (v, d) => isFinite(v) ? v.toFixed(d).replace('.', ',').replace('-', '−') : '–';
+
+/* ---------- Kalibrierung ---------- */
+const CAL0 = () => ({ gb: [0, 0, 0], gs: [1, 1, 1], lb: [0, 0, 0], wb: [0, 0, 0], db: 0, pos: {}, tr: 0, t6: 0 });
+function loadCal() {
+  try { const c = JSON.parse(localStorage.getItem('ml_cal') || 'null'); if (c && c.gb && c.gs) return Object.assign(CAL0(), c); } catch (e) {}
+  return CAL0();
+}
+let CAL = loadCal(), CAPT = null;
+function saveCal() { try { localStorage.setItem('ml_cal', JSON.stringify(CAL)); } catch (e) {} renderCal(); }
+function calibrated() { return !!(CAL.tr || Object.keys(CAL.pos).length || CAL.db); }
+function capture(sec) { return new Promise(res => { CAPT = []; setTimeout(() => { const d = CAPT; CAPT = null; res(d); }, sec * 1000); }); }
+function stats(d) {
+  const n = d.length, m = new Array(9).fill(0), s = new Array(9).fill(0);
+  for (const r of d) for (let i = 0; i < 9; i++) m[i] += r[i] / n;
+  for (const r of d) for (let i = 0; i < 9; i++) s[i] += (r[i] - m[i]) ** 2 / n;
+  return { m, s: s.map(Math.sqrt) };
+}
+const f3 = (arr, d) => arr.map(v => fmt(v, d)).join(' · ');
+const fmt = (v, d) => { if (!isFinite(v)) return '–'; if (Math.abs(v) < 0.5 * Math.pow(10, -d)) v = 0; return v.toFixed(d).replace('.', ',').replace('-', '−'); };
 
 /* ---------- Bewegung ---------- */
 function onMotion(e) {
   const t = performance.now() / 1000;
   const ag = e.accelerationIncludingGravity || {};
-  const gx = num(ag.x), gy = num(ag.y), gz = num(ag.z);
+  const gxr = num(ag.x), gyr = num(ag.y), gzr = num(ag.z);
   const k = 0.04;
-  if (isFinite(gx)) S.gLP = [S.gLP[0] + (gx - S.gLP[0]) * k, S.gLP[1] + (gy - S.gLP[1]) * k, S.gLP[2] + (gz - S.gLP[2]) * k];
+  if (isFinite(gxr)) S.gLP = [S.gLP[0] + (gxr - S.gLP[0]) * k, S.gLP[1] + (gyr - S.gLP[1]) * k, S.gLP[2] + (gzr - S.gLP[2]) * k];
   const a = e.acceleration;
-  let ax, ay, az;
-  if (a && isFinite(num(a.x))) { ax = a.x; ay = a.y; az = a.z; }
-  else { ax = gx - S.gLP[0]; ay = gy - S.gLP[1]; az = gz - S.gLP[2]; }
+  let axr, ayr, azr;
+  if (a && isFinite(num(a.x))) { axr = a.x; ayr = a.y; azr = a.z; }
+  else { axr = gxr - S.gLP[0]; ayr = gyr - S.gLP[1]; azr = gzr - S.gLP[2]; }
   const r = e.rotationRate || {};
-  const wx = num(r.beta), wy = num(r.gamma), wz = num(r.alpha);
+  const wxr = num(r.beta), wyr = num(r.gamma), wzr = num(r.alpha);
+  if (CAPT) CAPT.push([gxr, gyr, gzr, axr, ayr, azr, wxr, wyr, wzr]);
+  // Kalibrierung anwenden
+  const gb = CAL.gb, gs = CAL.gs, lb = CAL.lb, wb = CAL.wb;
+  const gx = (gxr - gb[0]) / gs[0], gy = (gyr - gb[1]) / gs[1], gz = (gzr - gb[2]) / gs[2];
+  const ax = axr / gs[0] - lb[0], ay = ayr / gs[1] - lb[1], az = azr / gs[2] - lb[2];
+  const wx = wxr - wb[0], wy = wyr - wb[1], wz = wzr - wb[2];
   if (S.lastMt) { const dt = t - S.lastMt; if (dt > 0 && dt < 0.5) S.rate = S.rate ? S.rate * 0.97 + (1 / dt) * 0.03 : 1 / dt; }
   S.lastMt = t; S.nEv++;
 
@@ -418,7 +478,7 @@ function audioTick() {
   an.getFloatTimeDomainData(tData); an.getFloatFrequencyData(fData);
   let s = 0; for (let i = 0; i < tData.length; i++) s += tData[i] * tData[i];
   const db = 10 * Math.log10(s / tData.length + 1e-12);
-  S.db = Math.max(-120, db);
+  S.db = Math.max(-120, db) + (CAL.db || 0);
   const now = performance.now();
   if (S.db > S.pk || now - S.pkT > 2000) { S.pk = S.db; S.pkT = now; }
   // dominante Frequenz
@@ -678,7 +738,7 @@ function texts() {
   const last = mot.len ? mot.at(mot.len - 1) : -1;
   const g = k => last >= 0 ? mot.c[k][last] : NaN;
   const st = S.src === 'demo' ? 'Demo · ' : S.src === 'sensor' ? '' : '';
-  $('status').textContent = S.src ? (st + (S.rate ? Math.round(S.rate) + ' Hz' : 'warte…') + (S.mic ? ' · Mikro' : '') + (S.gpsOn ? ' · GPS' : '')) : 'Sensoren aus';
+  $('status').textContent = S.src ? (st + (S.rate ? Math.round(S.rate) + ' Hz' : 'warte…') + (S.mic ? ' · Mikro' : '') + (S.gpsOn ? ' · GPS' : '') + (calibrated() ? ' · kal.' : '')) : 'Sensoren aus';
   switch (S.tab) {
     case 'acc': {
       const p = S.accMode === 'g' ? 'g' : 'a';
@@ -735,7 +795,8 @@ function loop(now) {
     case 'osc': if (now - lastAn > 400) { lastAn = now; analyse(); drawOsc(); } break;
     case 'tilt': drawTilt(); break;
     case 'gyr': lineChart('cvGyr', mot, [{ k: 'wx', c: 'x' }, { k: 'wy', c: 'y' }, { k: 'wz', c: 'z' }], +$('gyrWin').value, RS.gyr, '°/s'); break;
-    case 'snd': drawSnd(); lineChart('cvSndH', aud, [{ k: 'db', c: 'y' }], 30, RS.sndh, 'dBFS'); break;
+    case 'snd': drawSnd(); lineChart('cvSndH', aud, [{ k: 'db', c: 'y' }], 30, RS.sndh, CAL.db ? 'dB' : 'dBFS'); break;
+    case 'cal': if (now - lastAn > 300) { lastAn = now; const l = mot.len ? mot.at(mot.len - 1) : -1; $('calG').textContent = l >= 0 ? fmt(mot.c.gm[l], 3) + ' m/s² (Soll 9,807)' : '–'; } break;
     case 'car': lineChart('cvCarA', mot, [{ k: 'al', c: 'acc' }], 30, RS.carA, 'm/s²'); lineChart('cvCarV', gps, [{ k: 'v', c: 'z' }], 120, RS.carV, 'km/h'); break;
   }
   if (now - lastTxt > 120) { lastTxt = now; texts(); }
@@ -788,7 +849,66 @@ $('copyBtn').addEventListener('click', async () => {
   catch (e) { box.focus(); box.select(); try { document.execCommand('copy'); $('expNote').textContent = 'Kopiert.'; } catch (e2) { $('expNote').textContent = 'Text markieren und manuell kopieren.'; } }
 });
 
+/* ---------- Kalibrier-Bedienung ---------- */
+function renderCal() {
+  $('calW').textContent = CAL.tr ? f3(CAL.wb, 2) + ' °/s' : '–';
+  $('calL').textContent = CAL.tr ? f3(CAL.lb, 3) + ' m/s²' : '–';
+  for (const [k, i] of [['x', 0], ['y', 1], ['z', 2]]) {
+    const p = CAL.pos[k + '+'], n = CAL.pos[k + '-'];
+    $('calP' + k).innerHTML = (p !== undefined ? '<span class="ok">' + fmt(p, 2) + '</span>' : '–') + ' / ' + (n !== undefined ? '<span class="ok">' + fmt(n, 2) + '</span>' : '–');
+  }
+  const any = Object.keys(CAL.pos).length > 0;
+  $('calB').textContent = any ? f3(CAL.gb, 3) : '–';
+  $('calS').textContent = any ? f3(CAL.gs, 4) : '–';
+  $('calDb').value = CAL.db || 0;
+  RS.sndh = { fixed: [-100 + (CAL.db || 0), 0 + (CAL.db || 0)] };
+  const lb = $('sndDb').previousElementSibling; if (lb) lb.textContent = CAL.db ? 'Pegel dB (kal.)' : 'Pegel dBFS';
+  const d = t => t ? new Date(t).toLocaleDateString('de-AT') : 'nein';
+  $('calInfo').textContent = 'Ruhe-Nullpunkt: ' + d(CAL.tr) + ' · 6-Lagen: ' + d(CAL.t6) + ' · Mikrofon: ' + (CAL.db ? fmt(CAL.db, 1) + ' dB' : 'nein');
+}
+function calMsg(id, txt, cls) { const m = $(id); m.textContent = txt; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+async function calRest() {
+  if (!S.src) { calMsg('calRestMsg', 'Erst „Sensoren starten“.', 'bad'); return; }
+  const b = $('calRestBtn'); b.disabled = true; calMsg('calRestMsg', 'Messe 3 s – Handy nicht berühren …');
+  const d = await capture(3); b.disabled = false;
+  if (d.length < 30) { calMsg('calRestMsg', 'Zu wenige Messwerte – laufen die Sensoren?', 'bad'); return; }
+  const { m, s } = stats(d);
+  if (Math.max(s[0], s[1], s[2]) > 0.15 || Math.max(s[6] || 0, s[7] || 0, s[8] || 0) > 1.5) { calMsg('calRestMsg', 'Bewegung erkannt – Handy ruhig hinlegen und wiederholen.', 'bad'); return; }
+  CAL.wb = [m[6], m[7], m[8]].map(v => isFinite(v) ? v : 0);
+  CAL.lb = [m[3] / CAL.gs[0], m[4] / CAL.gs[1], m[5] / CAL.gs[2]].map(v => isFinite(v) ? v : 0);
+  CAL.tr = Date.now(); saveCal(); S.gyrMax = 0; S.accMax = 0;
+  calMsg('calRestMsg', 'Gespeichert.', 'ok');
+}
+async function calSide() {
+  if (!S.src) { calMsg('calSideMsg', 'Erst „Sensoren starten“.', 'bad'); return; }
+  const b = $('calSideBtn'); b.disabled = true; calMsg('calSideMsg', 'Messe 2 s – nicht berühren …');
+  const d = await capture(2); b.disabled = false;
+  if (d.length < 20) { calMsg('calSideMsg', 'Zu wenige Messwerte – laufen die Sensoren?', 'bad'); return; }
+  const { m, s } = stats(d);
+  if (Math.max(s[0], s[1], s[2]) > 0.12) { calMsg('calSideMsg', 'Bewegung erkannt – ruhig hinlegen und wiederholen.', 'bad'); return; }
+  const g = [m[0], m[1], m[2]], k = [0, 1, 2].reduce((a, i) => Math.abs(g[i]) > Math.abs(g[a]) ? i : a, 0);
+  const rest = Math.hypot(...g.filter((_, i) => i !== k));
+  if (Math.abs(g[k]) < 8 || rest > 1.0) { calMsg('calSideMsg', 'Keine saubere Lage: Eine Achse muss genau senkrecht stehen (Abweichung ' + fmt(Math.atan2(rest, Math.abs(g[k])) * DEG, 1) + '°). An eine Kante oder ein Buch lehnen.', 'bad'); return; }
+  const ax = 'xyz'[k]; CAL.pos[ax + (g[k] > 0 ? '+' : '-')] = g[k];
+  const p = CAL.pos[ax + '+'], n = CAL.pos[ax + '-'];
+  let txt = 'Achse ' + ax + ' (' + (g[k] > 0 ? 'positiv' : 'negativ') + ') gemessen: ' + fmt(g[k], 3) + ' m/s².';
+  if (p !== undefined && n !== undefined) {
+    CAL.gb[k] = (p + n) / 2; CAL.gs[k] = (p - n) / (2 * G);
+    txt += ' Achse ' + ax + ' fertig: b = ' + fmt(CAL.gb[k], 3) + ' m/s², s = ' + fmt(CAL.gs[k], 4) + '.';
+  }
+  const done = ['x', 'y', 'z'].every(a => CAL.pos[a + '+'] !== undefined && CAL.pos[a + '-'] !== undefined);
+  if (done) { CAL.t6 = Date.now(); txt += ' Alle 6 Lagen gemessen – Kalibrierung aktiv.'; }
+  else { const miss = []; ['x', 'y', 'z'].forEach(a => { if (CAL.pos[a + '+'] === undefined || CAL.pos[a + '-'] === undefined) miss.push(a); }); txt += ' Noch offen: ' + miss.join(', ') + '.'; }
+  saveCal(); calMsg('calSideMsg', txt, 'ok');
+}
+$('calRestBtn').addEventListener('click', calRest);
+$('calSideBtn').addEventListener('click', calSide);
+$('calDb').addEventListener('change', () => { const v = parseFloat(String($('calDb').value).replace(',', '.')); CAL.db = isFinite(v) ? v : 0; saveCal(); });
+$('calReset').addEventListener('click', () => { CAL = CAL0(); saveCal(); calMsg('calRestMsg', ''); calMsg('calSideMsg', 'Kalibrierung gelöscht.'); });
+renderCal();
+
 /* ---------- Bedienung ---------- */
+$('helpBtn').addEventListener('click', () => { setTab('help'); window.scrollTo(0, 0); });
 function warn(t) { const w = $('warn'); w.textContent = t; w.style.display = 'block'; }
 function hideWarn() { $('warn').style.display = 'none'; }
 $('startBtn').addEventListener('click', startSensors);
@@ -801,6 +921,7 @@ function setTab(t) {
   S.tab = t;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('act', b.dataset.tab === t));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('act', s.id === t));
+  $('helpBtn').classList.toggle('on', t === 'help');
   try { localStorage.setItem('ml_tab', t); } catch (e) {}
   lastAn = 0; lastTxt = 0;
 }
